@@ -95,6 +95,16 @@
   .btn:disabled { opacity: .45; cursor: not-allowed; }
   .hint { color: var(--muted); font-size: 13px; margin: 0; }
 
+  .guestbook { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+  .guestbook h2 { margin: 0; font-size: 15px; }
+  .guestbook textarea {
+    background: var(--bg); border: 1px solid var(--line); color: var(--text); border-radius: 10px;
+    padding: 9px 12px; font: inherit; font-size: 14px; resize: vertical; min-height: 60px;
+  }
+  .guestbook input[type="text"] { background: var(--bg); }
+  .guestbook .btn { justify-self: start; font-size: 14px; padding: 10px 18px; }
+  textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
   aside { display: flex; flex-direction: column; align-items: center; gap: 12px; }
   .modal {
     position: fixed; inset: 0; z-index: 10; background: rgba(0,0,0,.78);
@@ -168,6 +178,15 @@
         <label class="label" for="caption">문구</label>
         <input type="text" id="caption" maxlength="24" placeholder="원하는 문구로 바꿀 수 있어요">
       </div>
+
+      <form class="guestbook" id="guestbook" hidden>
+        <h2>✍️ 방명록</h2>
+        <p class="hint">다녀간 흔적을 남겨 주세요. 남긴 글은 혜미니만 볼 수 있어요.</p>
+        <input type="text" id="gbName" maxlength="20" placeholder="이름" required autocomplete="nickname">
+        <textarea id="gbMsg" maxlength="200" placeholder="한마디 (안 써도 돼요)"></textarea>
+        <button class="btn primary" id="gbSend" type="submit">남기기</button>
+        <p class="hint" id="gbStatus" aria-live="polite"></p>
+      </form>
     </div>
   </section>
 
@@ -501,6 +520,30 @@ function beep(freq, dur) {
     o.start(); o.stop(audio.currentTime + dur);
   } catch {}
 }
+// 방명록: 구글 시트에 연결한 Apps Script 웹 앱 주소. 비어 있으면 방명록 칸을 숨겨요.
+const GUESTBOOK_URL = '';
+if (GUESTBOOK_URL) {
+  const gb = $('guestbook'), gbStatus = $('gbStatus'), gbSend = $('gbSend');
+  gb.hidden = false;
+  gb.addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = $('gbName').value.trim(), msg = $('gbMsg').value.trim();
+    if (!name) { gbStatus.textContent = '이름을 적어 주세요.'; return; }
+    gbSend.disabled = true; gbStatus.textContent = '보내는 중…';
+    try {
+      await fetch(GUESTBOOK_URL, {
+        method: 'POST', mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ name, msg }),
+      });
+      gbStatus.textContent = `${name}님, 남겨 줘서 고마워요! 🎄`;
+      $('gbMsg').value = '';
+    } catch {
+      gbStatus.textContent = '보내지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.';
+    } finally { gbSend.disabled = false; }
+  });
+}
+
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function shoot() {
